@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Music</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1330;--surface:#271c42;--line:#3a2d5c;--text:#f2e9ff;--muted:#9a8cc2;--accent:#ff5d8f}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:"Bricolage Grotesque",system-ui,sans-serif;display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:2rem;padding:2rem;max-width:1100px;margin:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.deck{align-self:start;position:sticky;top:2rem;display:flex;flex-direction:column;gap:1.25rem}
+.disc{width:min(100%,300px);aspect-ratio:1;margin:0 auto;border-radius:50%;position:relative;
+ background:repeating-radial-gradient(circle,#120b22 0 3px,#1d1433 3px 6px);
+ box-shadow:0 0 0 6px var(--surface),0 20px 50px #0008;animation:spin 6s linear infinite paused}
+.disc.on{animation-play-state:running}
+.disc.has{background-size:cover;background-position:center}
+.disc.has::before{display:none}
+.disc::before{content:"";position:absolute;inset:32%;border-radius:50%;background:var(--accent)}
+.disc::after{content:"";position:absolute;inset:47%;border-radius:50%;background:var(--bg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.title{font-size:1.6rem;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:.95rem;margin-top:.25rem}
+.bar{display:flex;align-items:center;gap:.6rem;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--text);border:0}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--text);border:0}
+.ctl{display:flex;justify-content:center;align-items:center;gap:1rem}
+.ctl button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.ctl button.active{color:var(--accent)}
+.ctl button:hover{color:var(--text)}
+.ctl .play{width:64px;height:64px;background:var(--accent);color:var(--bg)}
+.ctl .play:hover{color:var(--bg);filter:brightness(1.1)}
+svg{width:22px;height:22px;fill:currentColor}
+.play svg{width:28px;height:28px}
+.vol{max-width:180px;margin:0 auto;width:100%}
+.list{display:flex;flex-direction:column;min-height:0}
+.head{display:flex;gap:1rem;align-items:baseline;justify-content:space-between;margin-bottom:.75rem}
+.head h1{font-size:1.1rem;font-weight:600}
+.head input{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:.5rem .75rem;font:inherit;width:min(100%,220px)}
+ul{list-style:none;padding:0}
+li button{width:100%;display:flex;gap:1rem;align-items:center;text-align:left;padding:.75rem;border-radius:10px;border-bottom:1px solid var(--line)}
+li button:hover{background:var(--surface)}
+li.cur button{background:var(--surface);color:var(--accent);font-weight:600}
+li .n{width:1.5rem;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.85rem}
+li .t{flex:1;overflow-wrap:anywhere}
+li .f{color:var(--muted);font-size:.8rem}
+.msg{color:var(--muted);padding:2rem 0;line-height:1.5}
+.msg code{background:var(--surface);padding:.1rem .35rem;border-radius:4px}
+.lyrics{position:relative;height:9.5rem;overflow-y:auto;scrollbar-width:none;text-align:center;mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.lyrics::-webkit-scrollbar{display:none}
+.lyrics[hidden]{display:none}
+.lyrics p{padding:.3rem .5rem;color:var(--muted);cursor:pointer;line-height:1.3;transition:color .2s,font-size .2s}
+.lyrics p.on{color:var(--text);font-weight:800;font-size:1.15rem}
+.lyrics p:empty::before{content:"♪"}
+@media (max-width:760px){body{grid-template-columns:1fr;padding:1rem}.deck{position:static}}
+@media (prefers-reduced-motion:reduce){.disc{animation:none}}
+</style>
+</head>
+<body>
+<section class="deck" aria-label="Player">
+  <div class="disc" id="disc"></div>
+  <div>
+    <div class="title" id="title">Pick a song</div>
+    <div class="sub" id="sub">&nbsp;</div>
+  </div>
+  <div class="lyrics" id="lyr" hidden aria-live="off"></div>
+  <div class="bar">
+    <span id="cur">0:00</span>
+    <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="Seek">
+    <span id="dur">0:00</span>
+  </div>
+  <div class="ctl">
+    <button id="shuffle" title="Shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3.2 4.2L8.9 9H3V7h6.9l1.3 1.8L13.4 6H17V3zM3 15h5.9l2.3 3 .2.3L13.4 18H17v-3l4 4-4 4v-3h-3.6l-2.1 2.7L8.9 17H3v-2z" transform="scale(.9) translate(1.3 1)"/></svg></button>
+    <button id="prev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
+    <button id="play" class="play" title="Play / Pause" aria-label="Play"><svg viewBox="0 0 24 24" id="pi"><path d="M8 5v14l11-7z"/></svg></button>
+    <button id="next" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+    <button id="repeat" title="Repeat" aria-label="Repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
+  </div>
+  <input class="vol" type="range" id="vol" min="0" max="1" step="0.01" value="0.8" aria-label="Volume">
+</section>
+
+<section class="list" aria-label="Playlist">
+  <div class="head"><h1 id="count">Loading…</h1><input id="q" type="search" placeholder="Search songs" aria-label="Search songs"></div>
+  <ul id="ul"></ul>
+  <p class="msg" id="msg" hidden></p>
+</section>
+
+<audio id="a" preload="metadata"></audio>
+
+<script>
+/* ---- SETTINGS (optional) ----
+   On GitHub Pages the repo is detected automatically.
+   Set these only if you open the file locally or use a custom domain. */
+const CONFIG = { owner: "", repo: "", folder: "" }; // folder: "" = whole repo, or e.g. "music"
+
+const $ = id => document.getElementById(id);
+const audio = $("a");
+let songs = [], view = [], idx = -1, shuffle = false, repeat = false;
+
+function detectRepo(){
+  if (CONFIG.owner && CONFIG.repo) return CONFIG;
+  const h = location.hostname;
+  if (h.endsWith(".github.io")) {
+    const owner = h.split(".")[0];
+    const part = location.pathname.split("/")[1];
+    return { owner, repo: part || `${owner}.github.io`, folder: CONFIG.folder };
+  }
+  return null;
+}
+
+const fmt = s => isFinite(s) ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}` : "0:00";
+const pretty = p => decodeURIComponent(p.split("/").pop()).replace(/\.mp3$/i,"").replace(/[_]+/g," ").trim();
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function showMsg(html){ $("msg").innerHTML = html; $("msg").hidden = false; $("count").textContent = "No songs"; }
+
+async function load(){
+  const r = detectRepo();
+  if (!r) return showMsg("Couldn’t detect the repo. Open this page from GitHub Pages, or fill in <code>CONFIG</code> at the top of <code>index.html</code>.");
+  try {
+    const res = await fetch(`https://api.github.com/repos/${r.owner}/${r.repo}/git/trees/HEAD?recursive=1`);
+    if (!res.ok) throw new Error(res.status === 403 ? "GitHub rate limit reached. Try again in a few minutes." : `GitHub returned ${res.status}.`);
+    const data = await res.json();
+    const prefix = r.folder ? r.folder.replace(/^\/|\/$/g,"") + "/" : "";
+    const enc = p => p.split("/").map(encodeURIComponent).join("/");
+    const lrcMap = {};
+    data.tree.filter(f => f.type === "blob" && /\.lrc$/i.test(f.path))
+      .forEach(f => lrcMap[f.path.replace(/\.lrc$/i,"").toLowerCase()] = enc(f.path));
+    const imgRe = /\.(jpe?g|png|webp|gif)$/i;
+    const imgMap = {}, folderImg = {};
+    data.tree.filter(f => f.type === "blob" && imgRe.test(f.path)).forEach(f => {
+      const base = f.path.replace(imgRe,"").toLowerCase();
+      imgMap[base] = enc(f.path);
+      if (/^(cover|folder|album|front|artwork)$/.test(base.split("/").pop()))
+        folderImg[f.path.split("/").slice(0,-1).join("/").toLowerCase()] = enc(f.path);
+    });
+    songs = data.tree
+      .filter(f => f.type === "blob" && /\.mp3$/i.test(f.path) && f.path.startsWith(prefix))
+      .map(f => ({
+        title: pretty(f.path),
+        folder: f.path.includes("/") ? f.path.split("/").slice(0,-1).join(" / ") : "",
+        // relative URL: served by GitHub Pages from the same repo
+        src: enc(f.path),
+        lrc: lrcMap[f.path.replace(/\.mp3$/i,"").toLowerCase()] || null,
+        cover: imgMap[f.path.replace(/\.mp3$/i,"").toLowerCase()]
+          || folderImg[f.path.split("/").slice(0,-1).join("/").toLowerCase()] || null
+      }))
+      .sort((a,b) => a.title.localeCompare(b.title, undefined, {numeric:true}));
+    if (!songs.length) return showMsg("No MP3 files found in this repo. Upload some <code>.mp3</code> files and refresh.");
+    render();
+  } catch (e) { showMsg(esc(e.message || "Could not load songs.")); }
+}
+
+function render(){
+  const q = $("q").value.trim().toLowerCase();
+  view = songs.filter(s => s.title.toLowerCase().includes(q));
+  $("count").textContent = `${songs.length} song${songs.length===1?"":"s"}`;
+  $("ul").innerHTML = view.map((s,i) => `
+    <li class="${songs[idx]===s?"cur":""}"><button data-i="${i}">
+      <span class="n">${i+1}</span><span class="t">${esc(s.title)}</span><span class="f">${esc(s.folder)}</span>
+    </button></li>`).join("");
+}
+
+function playSong(song){
+  idx = songs.indexOf(song);
+  audio.src = song.src;
+  audio.play().catch(()=>{});
+  $("title").textContent = song.title;
+  $("sub").textContent = song.folder || "Now playing";
+  document.title = `${song.title} · My Music`;
+  render();
+  loadLyrics(song);
+  setCover(song);
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: song.title, artist: song.folder || "My Music"});
+}
+
+let lyrics = [], lyrIdx = -1;
+function parseLrc(text){
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    if (!stamps.length) continue;
+    const line = raw.replace(/\[[^\]]*\]/g,"").trim();
+    for (const m of stamps) out.push({ t: +m[1]*60 + parseFloat(m[2].replace(":",".")), text: line });
+  }
+  return out.sort((a,b) => a.t - b.t);
+}
+function tag(text, key){ const m = text.match(new RegExp("\\[" + key + ":([^\\]]*)\\]","i")); return m ? m[1].trim() : ""; }
+async function loadLyrics(song){
+  lyrics = []; lyrIdx = -1; $("lyr").hidden = true; $("lyr").innerHTML = "";
+  if (!song.lrc) return;
+  try {
+    const res = await fetch(song.lrc);
+    if (!res.ok || songs[idx] !== song) return;
+    const text = await res.text();
+    const lines = parseLrc(text);
+    if (!lines.length || songs[idx] !== song) return;
+    lyrics = lines;
+    const artist = tag(text, "ar"), ti = tag(text, "ti");
+    if (ti) $("title").textContent = ti;
+    if (artist) $("sub").textContent = artist;
+    $("lyr").innerHTML = lines.map((l,i) => `<p data-i="${i}">${esc(l.text)}</p>`).join("");
+    $("lyr").hidden = false;
+    syncLyrics(true);
+  } catch (e) { /* no lyrics, keep playing */ }
+}
+function syncLyrics(force){
+  if (!lyrics.length) return;
+  const t = audio.currentTime + 0.15;
+  let n = -1;
+  for (let i = 0; i < lyrics.length && lyrics[i].t <= t; i++) n = i;
+  if (n === lyrIdx && !force) return;
+  lyrIdx = n;
+  const box = $("lyr");
+  box.querySelector(".on")?.classList.remove("on");
+  if (n < 0) return;
+  const el = box.children[n];
+  el.classList.add("on");
+  box.scrollTo({ top: el.offsetTop - box.clientHeight/2 + el.clientHeight/2, behavior: "smooth" });
+}
+$("lyr").addEventListener("click", e => {
+  const p = e.target.closest("p"); if (p) audio.currentTime = lyrics[+p.dataset.i].t;
+});
+
+function setCover(song){
+  const d = $("disc");
+  d.classList.remove("has"); d.style.backgroundImage = "";
+  if (!song.cover) return;
+  const img = new Image();
+  img.onload = () => {
+    if (songs[idx] !== song) return;
+    d.style.backgroundImage = `url("${song.cover}")`;
+    d.classList.add("has");
+    if ("mediaSession" in navigator && navigator.mediaSession.metadata)
+      navigator.mediaSession.metadata.artwork = [{ src: new URL(song.cover, location.href).href }];
+  };
+  img.src = song.cover;
+}
+
+function step(dir){
+  if (!songs.length) return;
+  let n;
+  if (shuffle && songs.length > 1) { do { n = Math.floor(Math.random()*songs.length); } while (n === idx); }
+  else n = (idx + dir + songs.length) % songs.length;
+  playSong(songs[n]);
+}
+
+function toggle(){
+  if (idx < 0) return songs.length && playSong(view[0] || songs[0]);
+  audio.paused ? audio.play() : audio.pause();
+}
+
+$("ul").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) playSong(view[+b.dataset.i]);
+});
+$("q").addEventListener("input", render);
+$("play").onclick = toggle;
+$("next").onclick = () => step(1);
+$("prev").onclick = () => audio.currentTime > 3 ? audio.currentTime = 0 : step(-1);
+$("shuffle").onclick = e => { shuffle = !shuffle; e.currentTarget.classList.toggle("active", shuffle); };
+$("repeat").onclick = e => { repeat = !repeat; e.currentTarget.classList.toggle("active", repeat); };
+$("vol").oninput = e => { audio.volume = e.target.value; e.target.style.setProperty("--p", e.target.value*100+"%"); };
+$("seek").oninput = e => { if (audio.duration) audio.currentTime = e.target.value/100*audio.duration; };
+
+audio.volume = .8; $("vol").style.setProperty("--p","80%");
+audio.addEventListener("timeupdate", () => {
+  const p = audio.duration ? audio.currentTime/audio.duration*100 : 0;
+  $("seek").value = p; $("seek").style.setProperty("--p", p+"%");
+  $("cur").textContent = fmt(audio.currentTime);
+  syncLyrics();
+});
+audio.addEventListener("loadedmetadata", () => $("dur").textContent = fmt(audio.duration));
+audio.addEventListener("play", () => {
+  $("disc").classList.add("on");
+  $("pi").innerHTML = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  $("play").setAttribute("aria-label","Pause");
+});
+audio.addEventListener("pause", () => {
+  $("disc").classList.remove("on");
+  $("pi").innerHTML = '<path d="M8 5v14l11-7z"/>';
+  $("play").setAttribute("aria-label","Play");
+});
+audio.addEventListener("ended", () => repeat ? (audio.currentTime = 0, audio.play()) : step(1));
+audio.addEventListener("error", () => { if (idx >= 0) $("sub").textContent = "Couldn’t play this file. Skipping…"; setTimeout(() => step(1), 1200); });
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.type === "search") return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  if (e.code === "ArrowRight" && e.shiftKey) step(1);
+  if (e.code === "ArrowLeft" && e.shiftKey) step(-1);
+});
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("nexttrack", () => step(1));
+  navigator.mediaSession.setActionHandler("previoustrack", () => step(-1));
+}
+
+load();
+</script>
+</body>
+</html>
